@@ -190,7 +190,7 @@ function updateNKDCartMeta() {
 async function onSaleConfirmClickNKD() {
   // Same API layer as the other screens (sends the array, not a string,
   // like SAVE_PRODUCTION_DATA)
-  const response = await CALL_API_CF("CREATE_SALE_NKD", selectedItemsNKD);
+  const response = await CALL_API("CREATE_SALE_NKD", selectedItemsNKD);
   if (response?.status) {
     SHOW_SUCCESS_POPUP("Sale Created Successfully");
     clearNKDSaleForm();

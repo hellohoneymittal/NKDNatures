@@ -687,7 +687,7 @@ async function onUserOrderSubmitClick() {
   };
 
   return;
-  const response = await CALL_API_CF("SAVE_USER_ORDER_DATA", request);
+  const response = await CALL_API("SAVE_USER_ORDER_DATA", request);
 
   if (response?.status) {
     SHOW_SUCCESS_POPUP("Your order accepted, thank you!");
