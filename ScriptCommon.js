@@ -792,7 +792,7 @@ function daySuffix(day) {
 }
 
 async function API_HANDLER_AXIOS(request) {
-  const url = "https://natures-api.nkd-community-gzb.workers.dev/";
+  const url = API_URL;
 
   try {
     IsLoading(true);
@@ -839,7 +839,7 @@ async function API_HANDLER_AXIOS(request) {
 
 async function API_HANDLER_WITHOUT_LOADING_AXIOS(request) {
   try {
-    const url = "https://natures-api.nkd-community-gzb.workers.dev/";
+    const url = API_URL;
 
     const jsonReq = JSON.stringify(request);
     const response = await axios.post(url, jsonReq);
@@ -861,7 +861,7 @@ async function API_HANDLER_WITHOUT_LOADING_AXIOS(request) {
 
 async function API_HANDLER(request) {
   try {
-    const url = "https://natures-api.nkd-community-gzb.workers.dev/";
+    const url = API_URL;
     IsLoading(true); // Start loading
 
     const fetchOptions = {
@@ -898,7 +898,7 @@ async function API_HANDLER(request) {
 
 async function API_HANDLER_WITH_APPLICATION_JSON_TYPE(request) {
   try {
-    const url = "https://natures-api.nkd-community-gzb.workers.dev/";
+    const url = API_URL;
     IsLoading(true); // Start loading
 
     const fetchOptions = {
@@ -935,7 +935,7 @@ async function API_HANDLER_WITH_APPLICATION_JSON_TYPE(request) {
 
 async function API_HANDLER_WITHOUT_LOADING(request) {
   try {
-    const url = "https://natures-api.nkd-community-gzb.workers.dev/";
+    const url = API_URL;
 
     const fetchOptions = {
       method: "POST",
@@ -966,7 +966,7 @@ async function API_HANDLER_WITHOUT_LOADING(request) {
 
 async function API_HANDLER_GET(request) {
   try {
-    const url = "https://natures-api.nkd-community-gzb.workers.dev/";
+    const url = API_URL;
 
     IsLoading(true); // Start loading
 
@@ -1473,7 +1473,7 @@ let currentCloudflareWriteRequestId = null;
 
 function GENERATE_IDEMPOTENCY_KEY() {}
 
-async function CALL_API_CF(apiType, data, timeout = 50000, showLoading = true) {
+async function CALL_API_PFCEF(apiType, data, timeout = 50000, showLoading = true) {
   const onlineRes = await IS_ONLINE();
 
   if (!onlineRes) {
@@ -1537,11 +1537,11 @@ async function CALL_API_CF(apiType, data, timeout = 50000, showLoading = true) {
   }
 }
 
-async function CALL_API_CF_WITHOUT_LOADING(apiType, data, timeout = 50000) {
-  return CALL_API_CF(apiType, data, timeout, false);
+async function CALL_API_PFCEF_WITHOUT_LOADING(apiType, data, timeout = 50000) {
+  return CALL_API_PFCEF(apiType, data, timeout, false);
 }
 
-async function CALL_API_CF_WITH_CACHE(
+async function CALL_API_PFCEF_WITH_CACHE(
   apiType,
   inputData = {},
   cacheHours = null,
@@ -1562,7 +1562,7 @@ async function CALL_API_CF_WITH_CACHE(
 
   console.log(`Cache Miss : ${apiType}`);
 
-  const response = await CALL_API_CF(apiType, inputData);
+  const response = await CALL_API_PFCEF(apiType, inputData);
 
   if (response) {
     await DB_SET(
@@ -1591,7 +1591,7 @@ async function CALL_API_WRITE_CLOUDFLARE(
     idempotencyKey: currentCloudflareWriteRequestId,
   };
 
-  const response = await CALL_API_CF(apiType, writeData, timeout);
+  const response = await CALL_API_PFCEF(apiType, writeData, timeout);
 
   // Clear the key only after confirmed success.
   if (response?.status === true || response?.status === "success") {

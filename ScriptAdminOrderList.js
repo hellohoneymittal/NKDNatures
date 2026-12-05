@@ -3,8 +3,8 @@ let rowDataAdmin;
 let userOrderCount = 0;
 
 async function initializedAdminOrderList() {
-  const response = await CALL_API_CF("GET_USER_ORDER_LIST", {});
-  // CALL_API_CF already shows the error popup; just don't crash
+  const response = await CALL_API("GET_USER_ORDER_LIST", {});
+  // CALL_API already shows the error popup; just don't crash
   if (!response?.data) {
     document.getElementById("adminOrderListView").innerHTML =
       '<p class="list-empty">No orders yet.</p>';
@@ -289,7 +289,7 @@ async function onUserOrderProceed(billKey, billItems, orderType = "orderSale") {
       OrderStatus: "Ready",
     }));
 
-    const response = await CALL_API_CF("READY_USER_ORDER", billItems);
+    const response = await CALL_API("READY_USER_ORDER", billItems);
     console.log("READY_USER_ORDER response:", response);
     if (!response?.status) return;
     const billNo = billItems[0].BillNo;

@@ -1,5 +1,5 @@
 async function initializedUserPastOrdersList() {
-  const response = await CALL_API_CF("GET_USER_ORDER_LIST", {});
+  const response = await CALL_API("GET_USER_ORDER_LIST", {});
   if (!response?.data) {
     document.getElementById("adminUserPastOrderListView").innerHTML =
       '<p class="list-empty">No orders yet.</p>';

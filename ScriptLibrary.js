@@ -22,7 +22,7 @@ async function issueLibBook() {
     issueDate: issueDate,
     status: "Issued",
   };
-  let response = await CALL_API_CF("LIB_ISSUE_BOOK", inputData);
+  let response = await CALL_API("LIB_ISSUE_BOOK", inputData);
   if (response) {
     resetLibBookForm();
     SHOW_SUCCESS_POPUP("Book Issued! Thank you");
@@ -45,7 +45,7 @@ async function initializedLibCustomerList() {
 
   const request = {};
 
-  const response = await CALL_API_CF("LIB_USER_LIST", request);
+  const response = await CALL_API("LIB_USER_LIST", request);
   const libCustNameList = response?.data?.map((item) => item[0]);
   initializedLiveSearchControl(
     "libCustName",
@@ -67,7 +67,7 @@ async function initializedLibBookList() {
   const request = {};
   const onlineRes = await IS_ONLINE();
   if (onlineRes) {
-    const libResponse = await CALL_API_CF("LIB_BOOK_LIST", request);
+    const libResponse = await CALL_API("LIB_BOOK_LIST", request);
 
     const bookList = libResponse?.data?.bookMasterResponse || [];
     const activityList =
@@ -161,7 +161,7 @@ async function newLibMembershipInsert() {
   };
   const onlineRes = await IS_ONLINE();
   if (onlineRes) {
-    await CALL_API_CF("ADD_LIB_USER", request);
+    await CALL_API("ADD_LIB_USER", request);
     resetLibMembershipForm();
     SHOW_SUCCESS_POPUP("User Inserted Successfully!");
   }

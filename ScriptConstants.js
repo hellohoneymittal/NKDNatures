@@ -14,9 +14,11 @@ const SAVE_DONOR_MASTER_DATA =
   "https://script.google.com/macros/s/AKfycbx_pga1XERDEQSFqw9p-0JeFFzxvNi_sBVN4yPvurG3m7jrOY1mfDeWZ4t2NNEOhOG9ug/exec";
 const GET_PENDING_DONOR_LIST =
   "https://script.google.com/macros/s/AKfycbx_pga1XERDEQSFqw9p-0JeFFzxvNi_sBVN4yPvurG3m7jrOY1mfDeWZ4t2NNEOhOG9ug/exec";
-const BASE_URL_CLOUD_FLARE =
-  "https://natures-api.nkd-community-gzb.workers.dev/";
+const BASE_URL_CLOUD_FLARE = "http://127.0.0.1:8787/"
+  //"https://natures-api.nkd-community-gzb.workers.dev/";
 const APP_NAME = "NATURES";
+
+const API_URL  = "https://script.google.com/macros/s/AKfycbxZAGgGuILGQfEQ8IZMJIs4NWMr8DhRx8tzHcln3_njA9jJy8hZSuWAtUp25pRV8r-h/exec"
 
 const IMAGE_CONSTANT = {
   clickHere: "https://i.postimg.cc/g0LSdBpL/Click-Here.jpg",
