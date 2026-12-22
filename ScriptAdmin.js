@@ -40,7 +40,6 @@ document.addEventListener("DOMContentLoaded", function () {
       } else {
         selectedUserObj = {};
       }
-      updateSaleSummary();
     },
   );
 
@@ -450,10 +449,9 @@ function updateSaleCartMeta() {
     countBadge.textContent = `${count} ${count === 1 ? "item" : "items"}`;
   }
   document.getElementById("saleCart")?.classList.toggle("is-empty", !count);
-  updateSaleSummary();
 }
 
-//#region Sale screen helpers: item preview, bill summary, keyboard flow
+//#region Sale screen helpers: item preview, keyboard flow
 
 // Only jump focus on desktop; on phones it would pop the keyboard up
 function focusSaleField(id) {
@@ -543,32 +541,6 @@ function updateSaleItemPreview() {
   preview.classList.add("is-visible");
 }
 
-function updateSaleSummary() {
-  const setText = (id, text, isWarning) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.textContent = text;
-    el.classList.toggle("is-warning", Boolean(isWarning));
-  };
-  const customer = document.getElementById("adminCustName")?.value.trim();
-  const count = selectedItems.length;
-  const payment = getSelectedPaymentStatus();
-  const mode = document.querySelector('input[name="saleType"]:checked')?.value;
-  const gst = document.querySelector('input[name="gstStatus"]:checked')?.value;
-
-  setText("sumCustomer", customer || "Not selected", !customer);
-  setText("sumItems", `${count} ${count === 1 ? "item" : "items"}`);
-  setText(
-    "sumPayment",
-    payment ? (payment === "paid" ? "Paid" : "Pending") : "Not chosen",
-    !payment,
-  );
-  setText(
-    "sumMode",
-    `${mode || "-"} · ${gst === "gstYes" ? "GST bill" : "No GST"}`,
-  );
-}
-
 document.addEventListener("DOMContentLoaded", function () {
   const saleScreen = document.getElementById("adminSale");
   if (!saleScreen) return;
@@ -590,11 +562,6 @@ document.addEventListener("DOMContentLoaded", function () {
       .addEventListener("input", updateSaleItemPreview);
   });
 
-  document
-    .getElementById("adminCustName")
-    .addEventListener("input", updateSaleSummary);
-  saleScreen.addEventListener("change", updateSaleSummary);
-  updateSaleSummary();
 });
 
 //#endregion
