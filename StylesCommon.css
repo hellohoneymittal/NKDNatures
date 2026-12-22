@@ -3363,17 +3363,51 @@ td button {
   margin-bottom: 14px;
 }
 
+.sale-screen:not(.nkd-screen) > .pos {
+  position: relative;
+}
+
+.sale-screen:not(.nkd-screen) > .sale-head .sale-head__title {
+  min-width: 0;
+}
+
+.sale-screen:not(.nkd-screen) > .sale-head .admin-panel-title,
+.sale-screen:not(.nkd-screen) > .sale-head .date-chip {
+  flex: none;
+  white-space: nowrap;
+}
+
+.sale-screen:not(.nkd-screen) > .pos > .checkout-bar {
+  position: absolute;
+  top: -76px;
+  right: 0;
+  gap: 20px;
+  padding: 8px 10px 8px 18px;
+}
+
+.sale-screen:not(.nkd-screen) > .pos > .checkout-bar .checkout-bar__total {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.sale-screen:not(.nkd-screen) > .pos > .checkout-bar .checkout-bar__btn {
+  flex: none;
+  width: auto;
+  min-width: 200px;
+  min-height: 46px;
+  padding: 10px 24px;
+}
+
 .sale-screen .notice {
   margin-bottom: 14px;
 }
 
-/* Desktop: form and cart side by side, with a full-width checkout below. */
+/* Desktop: form and cart side by side. */
 .pos {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 480px;
-  grid-template-areas:
-    "main cart"
-    "checkout checkout";
+  grid-template-areas: "main cart";
   align-items: stretch;
   gap: 20px;
 }
@@ -3840,43 +3874,6 @@ button.soft-btn:not(:disabled):hover {
   box-shadow: 0 18px 36px -18px rgba(21, 29, 49, 0.6);
 }
 
-.pos > .checkout-bar {
-  grid-area: checkout;
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(150px, 0.6fr) minmax(220px, 1fr);
-  grid-template-areas:
-    "summary total action"
-    "summary hint hint";
-  align-items: center;
-  gap: 8px 24px;
-  width: 100%;
-}
-
-.pos > .checkout-bar .bill-summary {
-  grid-area: summary;
-  width: 100%;
-  margin: 0;
-}
-
-.pos > .checkout-bar .checkout-bar__total {
-  grid-area: total;
-}
-
-.pos > .checkout-bar .checkout-bar__btn {
-  grid-area: action;
-  width: 100%;
-}
-
-.pos > .checkout-bar .checkout-hint {
-  grid-area: hint;
-}
-
-.pos > .checkout-bar .checkout-bar__total {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-}
-
 .checkout-bar__total {
   flex: none;
   display: flex;
@@ -4106,46 +4103,6 @@ button.checkout-bar__btn .ripple,
   color: var(--danger-600);
 }
 
-/* Bill summary inside the checkout card */
-.bill-summary {
-  display: grid;
-  gap: 6px;
-  margin: 0 0 2px;
-  padding-bottom: 12px;
-  border-bottom: 1px dashed rgba(255, 255, 255, 0.18);
-}
-
-.bill-summary > div {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  min-width: 0;
-}
-
-.bill-summary dt {
-  flex: none;
-  font-size: 12.5px;
-  color: rgba(255, 255, 255, 0.62);
-}
-
-.bill-summary dd {
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  font-size: 13.5px;
-  font-weight: 600;
-  text-align: right;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: #fff;
-  transition: color 0.2s ease;
-}
-
-.bill-summary dd.is-warning {
-  color: var(--saffron-300);
-}
-
 .checkout-hint {
   display: none;
   margin: -2px 0 0;
@@ -4154,14 +4111,19 @@ button.checkout-bar__btn .ripple,
   color: rgba(255, 255, 255, 0.7);
 }
 
-/* Nothing to bill yet: dim the button and say why */
-.pos:has(.sale-cart.is-empty) > .checkout-bar .checkout-hint {
-  display: block;
-}
-
-.pos:has(.sale-cart.is-empty) > .checkout-bar .checkout-bar__btn {
+/* Nothing to bill yet: dim the button */
+.sale-screen:not(.nkd-screen):has(.sale-cart.is-empty)
+  > .pos
+  > .checkout-bar
+  .checkout-bar__btn {
   opacity: 0.6;
   box-shadow: none;
+}
+
+@media (min-width: 1025px) {
+  .sale-screen:not(.nkd-screen) > .sale-head {
+    min-height: 62px;
+  }
 }
 
 /* ---------- NKD Community Sale: bill items as compact cards ----------
@@ -6905,8 +6867,7 @@ input[type="number"] {
     padding: 24px 20px calc(40px + var(--safe-bottom));
   }
 
-  /* Sale screen: one column ordered customer, item, cart, payment, and the
-     checkout floats as a dock; focused fields scroll clear of it */
+  /* Sale screen: one column ordered customer, item, cart, and payment. */
   .popup {
     scroll-padding-bottom: 110px;
   }
@@ -6971,21 +6932,24 @@ input[type="number"] {
       0 0 0 1px rgba(255, 255, 255, 0.06);
   }
 
-  .pos > .checkout-bar {
-    display: flex;
+  .sale-screen:not(.nkd-screen) > .pos > .checkout-bar {
+    position: static;
+    top: auto;
+    right: auto;
+    order: 5;
+    justify-content: flex-end;
+    width: 100%;
+    padding: 8px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .sale-screen:not(.nkd-screen) > .pos > .checkout-bar .checkout-bar__total {
     flex-direction: row;
     align-items: center;
-    padding: 12px 12px 12px 16px;
   }
 
-  .pos > .checkout-bar .checkout-bar__total {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .bill-summary,
-  .pos:has(.sale-cart.is-empty) > .checkout-bar .checkout-hint {
-    display: none;
+  .sale-screen:not(.nkd-screen) > .pos > .checkout-bar .checkout-bar__btn {
+    min-width: 0;
   }
 }
 
@@ -7199,6 +7163,23 @@ input[type="number"] {
   .date-chip {
     padding: 3px 10px;
     font-size: 12px;
+  }
+
+  .sale-screen:not(.nkd-screen) > .pos > .checkout-bar {
+    gap: 10px;
+  }
+
+  .sale-screen:not(.nkd-screen)
+    > .pos
+    > .checkout-bar
+    .checkout-bar__label {
+    display: none;
+  }
+
+  .sale-screen:not(.nkd-screen) > .pos > .checkout-bar .checkout-bar__btn {
+    min-height: 42px;
+    padding: 8px 16px;
+    font-size: 14px;
   }
 
   th,
