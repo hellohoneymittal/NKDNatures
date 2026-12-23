@@ -3996,20 +3996,6 @@ button.checkout-bar__btn .ripple,
   border-radius: 999px;
 }
 
-.ls-chip--stock {
-  color: var(--leaf-700);
-  background: var(--leaf-50);
-}
-
-.ls-chip--stock::before {
-  content: "Stock ";
-  font-weight: 500;
-}
-
-.ls-chip--stock::after {
-  content: " " attr(data-unit);
-}
-
 .ls-chip--price {
   color: var(--brand-800);
   background: var(--brand-50);

@@ -124,3 +124,10 @@ const INDEX_DB = {
   dbName: "NaturesAppDB",
   storeName: "NatureLoginStore",
 };
+
+const OFFLINE_DATA_DB = {
+  dbName: "NaturesOfflineDataDB",
+  storeName: "OfflineDataStore",
+  stockKey: "GET_STOCK",
+  pendingSalesKey: "PENDING_SALES",
+};

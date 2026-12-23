@@ -1,21 +1,25 @@
-let orignalAdminStockList = [];
 const adminContainerKey = "adminContainer";
 let selectedCustomerName = "";
 let selectedItem = "";
 let selectedItems = [];
 let isCustomerManuallyAdded = false;
+let isSaleSaveInProgress = false;
 let itemArray = [];
 let stockItemDataList = [];
 let selectedUserObj = {};
 let inputDataForSale = [];
 let unitType = "wgt";
+
 setupKeyPressHandler("adminSale", "addItemInBillBtn", ["s", "S"], {
   ctrl: true,
 });
+
 setupKeyPressHandler("adminProduction", "productionInputBtn", ["p"], {
   ctrl: true,
 });
+
 document.addEventListener("DOMContentLoaded", function () {
+  debugger;
   setupLiveSearch(
     "adminCustName",
     "adminCustNameClrBtn",
@@ -77,65 +81,30 @@ function preprocessItemData(data) {
   let productIdCounter = 1;
 
   data.forEach((row) => {
-    let available = 0;
-    let price = 0;
-    const natures = formatNumber(row["Natures"] || "0");
     const itemPrice = formatNumber(row["Price"] || "0");
     const hsnNo = row["HSN"] || "";
     const gstPercentage = formatNumber(row["GST %"] || "0");
-
-    if (
-      row.Type.toString().toLowerCase() === unitType.toString().toLowerCase()
-    ) {
-      price = itemPrice;
-      available = parseFloat((natures / 1000).toFixed(2));
-    } else {
-      price = itemPrice;
-      available = parseFloat(natures.toFixed(2));
-    }
-
     const adminStockKey = `${row["Item"]}_${row["Category"]}`;
 
-    if (aggregatedData[adminStockKey]) {
-      aggregatedData[adminStockKey].available += available;
-      aggregatedData[adminStockKey].available = parseFloat(
-        aggregatedData[adminStockKey].available.toFixed(2),
-      ); // Maintain 2-digit precision
-      aggregatedData[adminStockKey].batches.push({
-        batch: row["Batch/Date of Manufacture"],
-        qty: available,
-      });
-    } else {
+    if (!aggregatedData[adminStockKey]) {
       aggregatedData[adminStockKey] = {
         id: productIdCounter++,
-        item: row["Item"], // updated to match your downstream usage
+        item: row["Item"],
         category: row["Category"],
-        available: parseFloat(available.toFixed(2)),
-        price: price,
+        price: itemPrice,
         type: row?.Type,
-        batches: [
-          {
-            batch: row["Batch/Date of Manufacture"],
-            qty: available,
-          },
-        ],
         hsnNo: hsnNo,
         gstPercentage: gstPercentage,
       };
     }
   });
 
-  return Object.values(aggregatedData).filter((item) => item.available > 0);
+  return Object.values(aggregatedData);
 }
 
 async function initializedItemList() {
-  orignalAdminStockList = await populateStock();
-  let itemData = preprocessItemData(orignalAdminStockList);
-  stockItemDataList = itemData;
-
-  itemArray = itemData.map(
-    (row) => `${row.item} - ${row.available} - ${row.price}`,
-  );
+  stockItemDataList = preprocessItemData(await populateStock());
+  itemArray = stockItemDataList.map((row) => `${row.item} - ${row.price}`);
 
   if (itemArray) {
     initializedItemListLiveSearchControl(itemArray);
@@ -143,25 +112,9 @@ async function initializedItemList() {
 }
 
 async function reInitializedItemList() {
-  try {
-    const response = await CALL_API("GET_STOCK", {});
-    if (response?.status) {
-      const data = response?.data;
-      let itemData = preprocessItemData(data);
-
-      itemArray = itemData.map(
-        (row) => `${row.item} - ${row.available} - ${row.price}`,
-      );
-
-      if (itemArray) {
-        initializedItemListLiveSearchControl(itemArray);
-      }
-    } else {
-      SHOW_ERROR_POPUP("Something Went Wrong");
-    }
-  } catch (ex) {
-    SHOW_ERROR_POPUP("Error :- " + ex);
-  }
+  stockItemDataList = preprocessItemData(await populateStock());
+  itemArray = stockItemDataList.map((row) => `${row.item} - ${row.price}`);
+  initializedItemListLiveSearchControl(itemArray);
 }
 
 function initializedItemListLiveSearchControl(itemArray) {
@@ -207,17 +160,13 @@ function addItemInBill() {
   let adminDisInputCtrl = document.getElementById("adminDisInput");
 
   const selectedItem = adminItemInputCtrl.value;
+  const parsedItem = parseSaleItemText(selectedItem);
   const itemQty = Number(adminQtyInputCtrl.value);
   const discount = Number(adminDisInputCtrl.value);
-  const adminSkNameCtrl = document.getElementById("adminCustName");
-  const custName = adminSkNameCtrl?.value;
+  const itemName = parsedItem?.name || "";
+  const itemPrice = parsedItem?.price;
 
-  const parts = selectedItem.toString().split(" - ");
-  const itemName = parts[0].trim();
-  const itemAvailability = Number(parts[1].trim());
-  const itemPrice = Number(parts[2].trim());
-
-  if (!itemName) {
+  if (!parsedItem || !itemName || !Number.isFinite(itemPrice)) {
     SHOW_ERROR_POPUP("Please select a valid product.");
     return;
   }
@@ -233,21 +182,15 @@ function addItemInBill() {
 
   if (!itemData) {
     SHOW_ERROR_POPUP("Item data not found. Please check the item name.");
+    return;
   }
 
   let adjustedPrice = itemPrice;
-  let minusStockQty = itemQty;
 
   if (
     itemData.type.toString().toLowerCase() === unitType.toString().toLowerCase()
   ) {
     adjustedPrice = itemPrice / 1000;
-    minusStockQty = parseFloat((itemQty / 1000).toFixed(3));
-  }
-
-  if (itemAvailability < minusStockQty) {
-    SHOW_ERROR_POPUP("Cannot select more than the available quantity.");
-    return;
   }
 
   const itemTotal = adjustedPrice * itemQty;
@@ -328,20 +271,6 @@ function addItemInBill() {
     tableBody.appendChild(row);
   }
 
-  const itemIndex = itemArray.findIndex(
-    (item) => item.split("-")[0].trim() == itemName.trim(),
-  );
-
-  if (itemIndex > -1) {
-    const remainingQty = (itemAvailability - minusStockQty).toFixed(2);
-    if (remainingQty > 0) {
-      itemArray[itemIndex] = `${itemName} - ${remainingQty} - ${itemPrice}`;
-    } else {
-      itemArray.splice(itemIndex, 1);
-    }
-    initializedItemListLiveSearchControl(itemArray);
-  }
-
   adminItemInputCtrl.value = "";
   document.getElementById("adminItemInputClrBtn").style.display = "none";
   document.getElementById("adminItemInputULList").style.display = "none";
@@ -380,44 +309,11 @@ function addNewUser() {
 }
 
 function deleteSaleRow(itemName) {
-  // Find the index of the item in selectedItems array
-
   const itemIndex = selectedItems.findIndex(
     (item) => item.key?.trim() === itemName?.trim(),
   );
 
   if (itemIndex !== -1) {
-    const deletedItem = selectedItems[itemIndex];
-
-    const itemArrayIndex = itemArray.findIndex(
-      (item) => item.split(" - ")[0].trim() === itemName.trim(),
-    );
-
-    const oldQty = deletedItem.quantity;
-    let oldStockQty = oldQty;
-
-    const itemPrice = deletedItem.price;
-    if (
-      deletedItem?.type.toString().toLowerCase() ===
-      unitType.toString().toLowerCase()
-    ) {
-      oldStockQty = parseFloat((oldQty / 1000).toFixed(3));
-    }
-
-    if (itemArrayIndex > -1) {
-      // Item already exists in the dropdown array, so add back the stock
-      const parts = itemArray[itemArrayIndex].split(" - ");
-      const existingQty = Number(parts[1].trim());
-      const newQty = parseFloat((existingQty + oldStockQty).toFixed(2));
-
-      itemArray[itemArrayIndex] = `${itemName} - ${newQty} - ${itemPrice}`;
-    } else {
-      // Item doesn't exist in array anymore, so re-add it
-      itemArray.push(`${itemName} - ${oldStockQty} - ${itemPrice}`);
-    }
-
-    initializedItemListLiveSearchControl(itemArray);
-
     selectedItems.splice(itemIndex, 1);
   }
 
@@ -460,9 +356,9 @@ function focusSaleField(id) {
   }
 }
 
-// Item list entries look like "Name - available - price"
+// Item list entries look like "Name - price"
 function parseSaleItemText(text) {
-  const match = /^(.*)( - )([^-]+)( - )([^-]+)$/.exec(text || "");
+  const match = /^(.*)( - )([^-]+)$/.exec(text || "");
   if (!match) return null;
   const name = match[1].trim();
   const itemData = stockItemDataList.find(
@@ -471,23 +367,20 @@ function parseSaleItemText(text) {
   return {
     parts: match.slice(1),
     name: name,
-    available: Number(match[3]),
-    price: Number(match[5]),
+    price: Number(match[3]),
     isWeight:
       itemData?.type?.toString().toLowerCase() ===
       unitType.toString().toLowerCase(),
   };
 }
 
-// Split each dropdown row into name + stock/price chips. The " - "
-// separators stay in hidden spans so textContent is unchanged, which the
-// live search matching and addItemInBill() rely on.
+// Keep the search text unchanged while styling the item name and price.
 function decorateItemSearchList() {
   document.querySelectorAll("#adminItemInputULList li").forEach((li) => {
     const item = parseSaleItemText(li.textContent);
     if (!item) return;
     const unit = item.isWeight ? "kg" : "pc";
-    const classes = ["ls-name", "ls-sep", "ls-chip ls-chip--stock", "ls-sep", "ls-chip ls-chip--price"];
+    const classes = ["ls-name", "ls-sep", "ls-chip ls-chip--price"];
     li.textContent = "";
     item.parts.forEach((part, index) => {
       const span = document.createElement("span");
@@ -516,28 +409,23 @@ function updateSaleItemPreview() {
   }
 
   const qtyUnit = item.isWeight ? "g" : "pcs";
-  const stockUnit = item.isWeight ? "kg" : "pcs";
   const qty = Number(document.getElementById("adminQuantityInput").value) || 0;
   const discount = Number(document.getElementById("adminDisInput").value) || 0;
   const unitPrice = item.isWeight ? item.price / 1000 : item.price;
   const lineTotal = unitPrice * qty * (1 - discount / 100);
-  const stockNeeded = item.isWeight ? qty / 1000 : qty;
-  const isOver = stockNeeded > item.available;
 
   unitLabel.textContent = qtyUnit;
   document.getElementById("saleItemPreviewName").textContent = item.name;
   document.getElementById("saleItemPreviewMeta").textContent =
-    `In stock: ${item.available} ${stockUnit} · ₹${item.price}/${item.isWeight ? "kg" : "pc"}`;
+    `₹${item.price}/${item.isWeight ? "kg" : "pc"}`;
 
   let totalText = "Enter quantity";
-  if (qty && isOver) {
-    totalText = `Only ${item.available} ${stockUnit} left`;
-  } else if (qty) {
+  if (qty) {
     totalText = `${qty} ${qtyUnit} = ₹${lineTotal.toFixed(2)}`;
     if (discount) totalText += ` (−${discount}%)`;
   }
   document.getElementById("saleItemPreviewTotal").textContent = totalText;
-  preview.classList.toggle("is-over", Boolean(qty) && isOver);
+  preview.classList.remove("is-over");
   preview.classList.add("is-visible");
 }
 
@@ -655,68 +543,41 @@ function prepareInputDataForSale() {
   const customerName = adminSkNameCtrl?.value || "Unknown";
 
   const generatedBillNo = generateBillNumber();
-
-  let inputData = [];
-
-  selectedItems.forEach((item) => {
-    let remainingQty = item.quantity;
-
-    // Get all matching stock entries for the item
-    const matchingStocks = orignalAdminStockList.filter(
-      (stock) => stock.Item.trim() === item.name.trim(),
+  const inputData = selectedItems.map((item) => {
+    const itemData = stockItemDataList.find(
+      (data) => data.item.trim() === item.name.trim(),
     );
-
-    matchingStocks.forEach((stock) => {
-      const availableQty = parseFloat(stock.Natures);
-
-      if (remainingQty !== 0 && availableQty > 0) {
-        const usedQty = Math.min(availableQty, remainingQty);
-
-        let usedQtyModified = usedQty;
-        let priceModified = item.price;
-        if (
-          item.type.toString().toLowerCase() ===
-          unitType.toString().toLowerCase()
-        ) {
-          usedQtyModified = parseFloat((usedQty / 1000).toFixed(3));
-        }
-
-        const hsn = stock["HSN"] || "";
-        const gstPercent = formatNumber(stock["GST %"] || "0");
-        const baseTotal = usedQtyModified * priceModified;
-        const discAmt = Number(item.discountAmount) || 0;
-        const schemeAmt = Number(item.schemeDiscountAmount) || 0;
-        inputData.push({
-          ...item,
-          quantity: usedQty,
-          discount: item.discount ?? 0,
-          discountAmount: discAmt,
-          schemeDiscount: item.schemeDiscount ?? 0,
-          schemeDiscountAmount: schemeAmt,
-          paymentStatus: paymentStatus,
-          saleType: saleType,
-          comment: comment,
-          customerName: customerName,
-          location: "Natures",
-          type: "Sale",
-          baseTotal: baseTotal,
-          total: parseFloat((baseTotal - discAmt - schemeAmt).toFixed(2)),
-          totalBillCost: totalCostNumValue,
-          billNo: item?.billNo ? item.billNo : generatedBillNo,
-          category: item.category,
-          devType: selectedUserObj?.devType,
-          batch: stock["Batch/Date of Manufacture"] ?? "",
-          expiryDays: stock.ExpiryDays ?? "",
-          productType: stock.ProductType ?? "",
-          stockDateTime: stock.DateTime ?? "",
-          gstStatus: gstStatus,
-          hsn: hsn,
-          gstPercent: gstPercent,
-        });
-
-        remainingQty -= usedQty;
-      }
-    });
+    const isWeight =
+      item.type.toString().toLowerCase() === unitType.toString().toLowerCase();
+    const baseQuantity = isWeight ? item.quantity / 1000 : item.quantity;
+    const baseTotal = baseQuantity * item.price;
+    return {
+      ...item,
+      productUnitType: item.type,
+      discount: item.discount ?? 0,
+      discountAmount: Number(item.discountAmount) || 0,
+      schemeDiscount: item.schemeDiscount ?? 0,
+      schemeDiscountAmount: Number(item.schemeDiscountAmount) || 0,
+      paymentStatus: paymentStatus,
+      saleType: saleType,
+      comment: comment,
+      customerName: customerName,
+      location: "Natures",
+      type: "Sale",
+      baseTotal: Number(baseTotal.toFixed(2)),
+      total: Number(Number(item.total).toFixed(2)),
+      totalBillCost: totalCostNumValue,
+      billNo: generatedBillNo,
+      category: item.category,
+      devType: selectedUserObj?.devType,
+      batch: "",
+      expiryDays: "",
+      productType: "",
+      stockDateTime: "",
+      gstStatus: gstStatus,
+      hsn: itemData?.hsnNo ?? "",
+      gstPercent: itemData?.gstPercentage ?? 0,
+    };
   });
 
   inputDataForSale = inputData; // assign to main inputDataForSale
@@ -756,21 +617,49 @@ function combineItemsByNameForWhatsapp() {
 }
 
 async function onSaleConfirmClick() {
-  const dataForSale = prepareInputDataForSale();
-  console.log("Data for Sale:", dataForSale);
-  // debugger;
-  if (dataForSale?.length > 0) {
-    const response = await CALL_API("CREATE_SALE", dataForSale);
-    console.log("Sale API Response:", response);
-    if (response?.status) {
-      SHOW_SPECIFIC_DIV("billContainer");
-      const downloadButton = document.getElementById("downloadPdfButton");
-      downloadButton.onclick = () => downloadBillAsPDF(); // Attach PDF download function
+  if (isSaleSaveInProgress) return;
+  isSaleSaveInProgress = true;
+
+  try {
+    const dataForSale = prepareInputDataForSale();
+    if (dataForSale.length === 0) {
+      SHOW_ERROR_POPUP("Click the + button to add new data.");
+      return;
     }
 
-    await CALL_API_WITHOUT_LOADING("UPDATE_STOCK", {});
-  } else {
-    SHOW_ERROR_POPUP("Click the + button to add new data.");
+    const pendingSales = await DB_GET(
+      OFFLINE_DATA_DB.pendingSalesKey,
+      OFFLINE_DATA_DB.dbName,
+      OFFLINE_DATA_DB.storeName,
+      true,
+    );
+    if (pendingSales !== null && !Array.isArray(pendingSales)) {
+      throw new Error("The local pending-sale queue is invalid.");
+    }
+
+    const billNo = dataForSale[0].billNo;
+    const saleRecord = {
+      id: `${billNo}-${Date.now()}`,
+      billNo,
+      createdAt: new Date().toISOString(),
+      status: "pending_stock_adjustment",
+      data: dataForSale,
+    };
+    await DB_SET(
+      OFFLINE_DATA_DB.pendingSalesKey,
+      [...(pendingSales || []), saleRecord],
+      OFFLINE_DATA_DB.dbName,
+      OFFLINE_DATA_DB.storeName,
+    );
+
+    SHOW_SPECIFIC_DIV("billContainer");
+    const downloadButton = document.getElementById("downloadPdfButton");
+    downloadButton.onclick = () => downloadBillAsPDF();
+  } catch (error) {
+    console.error("Failed to save the sale locally.", error);
+    SHOW_ERROR_POPUP("Unable to save this sale locally. Please try again.");
+  } finally {
+    isSaleSaveInProgress = false;
   }
 }
 
@@ -987,37 +876,6 @@ function populateSaleFromUserOrder() {
   selectedItems = [];
 
   userOrderInfo.forEach((item) => {
-    // 🔍 Find item in stock list
-    const itemIndex = itemArray.findIndex(
-      (i) => i.split("-")[0].trim() === item.name.trim(),
-    );
-
-    if (itemIndex === -1) {
-      console.error(`Item '${item.name}' not found in stock.`);
-      return; //
-    }
-
-    const parts = itemArray[itemIndex].split("-");
-    const currentAvailability = Number(parts[1].trim());
-    const currentPrice = Number(parts[2].trim());
-
-    let minusStockQty = item.quantity;
-    let adjustedPrice = item.price;
-    if (
-      item.type.toString().toLowerCase() === unitType.toString().toLowerCase()
-    ) {
-      adjustedPrice = adjustedPrice / 1000;
-      minusStockQty = parseFloat((item.quantity / 1000).toFixed(3));
-    }
-
-    if (currentAvailability < minusStockQty) {
-      alert(
-        `Insufficient stock for item '${item.name}'. Available: ${currentAvailability}, Required: ${minusStockQty}`,
-      );
-      return;
-    }
-
-    // ✅ Add item to selectedItems and render in table
     selectedItems.push(item);
 
     const row = document.createElement("tr");
@@ -1036,18 +894,7 @@ function populateSaleFromUserOrder() {
       <td>₹${Number(item.total).toFixed(2)}</td>
     `;
     tableBody.appendChild(row);
-
-    //  Update stock
-    const remainingQty = currentAvailability - minusStockQty;
-    if (remainingQty > 0) {
-      itemArray[itemIndex] = `${item.name} - ${remainingQty} - ${currentPrice}`;
-    } else {
-      itemArray.splice(itemIndex, 1); // Remove item if quantity exhausted
-    }
   });
-
-  // Reinitialize item list with updated stock
-  initializedItemListLiveSearchControl(itemArray);
 
   updateFinalTotal();
 }
