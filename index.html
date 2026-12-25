@@ -306,7 +306,8 @@
 
       <div class="popup popup--modal" id="billContainer">
         <div class="popup-content">
-          <h2>Sale saved successfully</h2>
+          <h2>Sale saved on this device</h2>
+          <p>Stock update is pending a future sync.</p>
           <div class="button-row">
             <button
               class="purple"
@@ -382,7 +383,7 @@
                 name="permission"
                 value="User"
                 class="role-switch__input custom-radio required"
-                checked
+                
               />
               <input
                 type="radio"
@@ -390,6 +391,7 @@
                 name="permission"
                 value="Admin"
                 class="role-switch__input custom-radio"
+                checked
               />
               <span class="role-switch__thumb" aria-hidden="true"></span>
               <label for="permissionRadioUser" class="role-switch__opt role-switch__opt--user">
@@ -465,6 +467,26 @@
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
                     <span id="saleToday"></span>
                   </span>
+                  <button
+                    id="syncPendingSalesBtn"
+                    class="sale-sync-btn"
+                    type="button"
+                    onclick="syncPendingSalesAndStock()"
+                    aria-label="Sync pending sales and update stock"
+                    title="Sync pending sales and update stock"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M20 7v5h-5" />
+                      <path d="M4 17v-5h5" />
+                      <path d="M5.6 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.4-3" />
+                    </svg>
+                  </button>
+                  <span
+                    id="pendingSalesSyncNotice"
+                    class="pending-sales-sync-notice"
+                    aria-live="polite"
+                    hidden
+                  ></span>
                 </div>
               </div>
 

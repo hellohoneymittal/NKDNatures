@@ -94,7 +94,12 @@ async function DB_SET(
   });
 }
 
-async function DB_GET(storeKey, dbName = "AppDB", storeName = "store") {
+async function DB_GET(
+  storeKey,
+  dbName = "AppDB",
+  storeName = "store",
+  strict = false,
+) {
   const db = await DB_OPEN_INTERNAL(dbName, storeName);
 
   if (!db.objectStoreNames.contains(storeName)) {
@@ -126,7 +131,11 @@ async function DB_GET(storeKey, dbName = "AppDB", storeName = "store") {
     };
 
     request.onerror = function () {
-      resolve(null);
+      if (strict) {
+        reject(request.error);
+      } else {
+        resolve(null);
+      }
     };
   });
 }
@@ -791,7 +800,11 @@ function daySuffix(day) {
   }
 }
 
-async function API_HANDLER_AXIOS(request) {
+async function API_HANDLER_AXIOS(
+  request,
+  showErrorPopup = true,
+  includeFailureDetails = false,
+) {
   const url = API_URL;
 
   try {
@@ -814,9 +827,13 @@ async function API_HANDLER_AXIOS(request) {
 
     console.error("Unexpected API response:", data);
 
-    SHOW_ERROR_POPUP("Something went wrong, please contact any NKD Servants.");
+    if (showErrorPopup) {
+      SHOW_ERROR_POPUP(
+        "Something went wrong, please contact any NKD Servants.",
+      );
+    }
 
-    return null;
+    return includeFailureDetails ? { ...(data || {}), apiError: false } : null;
   } catch (error) {
     console.error("API ERROR:", {
       message: error.message,
@@ -825,13 +842,21 @@ async function API_HANDLER_AXIOS(request) {
       data: error.response?.data,
     });
 
-    SHOW_ERROR_POPUP(
-      error.response?.status
-        ? `API Error: ${error.response.status}`
-        : error.message,
-    );
+    if (showErrorPopup) {
+      SHOW_ERROR_POPUP(
+        error.response?.status
+          ? `API Error: ${error.response.status}`
+          : error.message,
+      );
+    }
 
-    return null;
+    return includeFailureDetails
+      ? {
+          status: false,
+          apiError: true,
+          httpStatus: error.response?.status ?? null,
+        }
+      : null;
   } finally {
     IsLoading(false);
   }
@@ -1366,7 +1391,7 @@ function PARSE_STRING_TO_DATE_FORMAT(stringDate, desireFormat = "DD-MMM-YYYY") {
   }
 }
 
-async function IS_ONLINE() {
+async function IS_ONLINE(showErrorPopup = true) {
   try {
     IsLoading(true); // Start loading indicator
 
@@ -1378,9 +1403,11 @@ async function IS_ONLINE() {
     return response.ok;
   } catch (error) {
     IsLoading(false);
-    SHOW_ERROR_POPUP(
-      "Please check your internet connection, it is not working.",
-    );
+    if (showErrorPopup) {
+      SHOW_ERROR_POPUP(
+        "Please check your internet connection, it is not working.",
+      );
+    }
     return false;
   }
 }
@@ -1394,23 +1421,32 @@ function formatNumber(value) {
   return null;
 }
 
-async function CALL_API(apiType, data) {
-  const onlineRes = await IS_ONLINE();
+async function CALL_API(
+  apiType,
+  data,
+  showErrorPopup = true,
+  includeFailureDetails = false,
+) {
+  const onlineRes = await IS_ONLINE(showErrorPopup);
   if (onlineRes) {
     const request = {
       apiType: apiType,
       inputData: data,
     };
     try {
-      const response = await API_HANDLER_AXIOS(request);
+      const response = await API_HANDLER_AXIOS(
+        request,
+        showErrorPopup,
+        includeFailureDetails,
+      );
       if (response) {
         return response;
         //
       } else {
-        SHOW_ERROR_POPUP("Something Went Wrong");
+        if (showErrorPopup) SHOW_ERROR_POPUP("Something Went Wrong");
       }
     } catch (ex) {
-      SHOW_ERROR_POPUP("Error :- " + ex);
+      if (showErrorPopup) SHOW_ERROR_POPUP("Error :- " + ex);
     }
   }
 }
@@ -1438,35 +1474,45 @@ async function CALL_API_WITH_CACHE(
   inputData = {},
   cacheHours = null,
   forceRefresh = false,
+  cacheStore = INDEX_DB,
+  showErrorPopup = true,
 ) {
-  if (!forceRefresh) {
-    const cachedResponse = await DB_GET(
+  const { dbName, storeName } = cacheStore;
+  let cachedResponse = null;
+  try {
+    cachedResponse = await DB_GET(
       apiType,
-      INDEX_DB.dbName,
-      INDEX_DB.storeName,
+      dbName,
+      storeName,
+      true,
     );
+  } catch (error) {
+    console.error(`Failed to read cached API response for ${apiType}.`, error);
+  }
 
-    if (cachedResponse) {
-      console.log(`Cache Hit : ${apiType}`);
-      return cachedResponse;
-    }
+  if (cachedResponse && !forceRefresh) {
+    console.log(`Cache Hit : ${apiType}`);
+    return cachedResponse;
   }
 
   console.log(`Cache Miss : ${apiType}`);
 
-  const response = await CALL_API(apiType, inputData);
-
-  if (response) {
-    await DB_SET(
-      apiType, // cache key = apiType
-      response,
-      INDEX_DB.dbName,
-      INDEX_DB.storeName,
-      cacheHours,
-    );
+  const response = await CALL_API(apiType, inputData, showErrorPopup);
+  if (response?.status) {
+    try {
+      await DB_SET(apiType, response, dbName, storeName, cacheHours);
+    } catch (error) {
+      console.error(`Failed to cache API response for ${apiType}.`, error);
+      if (showErrorPopup) {
+        SHOW_ERROR_POPUP(
+          "The request succeeded, but its response could not be cached.",
+        );
+      }
+    }
+    return response;
   }
 
-  return response;
+  return cachedResponse || response;
 }
 
 let currentCloudflareWriteRequestId = null;
