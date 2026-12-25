@@ -742,7 +742,7 @@ async function syncPendingSalesAndStock() {
       }
 
       try {
-        const response = await CALL_API("CREATE_SALE_NEW",queuedSale.data);
+        const response = await CALL_API("CREATE_SALE",queuedSale.data);
 
         if (response?.status !== true) {
           console.warn("Sale remains in the local pending-sale queue.", {
@@ -785,7 +785,7 @@ async function syncPendingSalesAndStock() {
       }
     }
 
-    const stockResponse = await CALL_API("UPDATE_STOCK_NEW", {});
+    const stockResponse = await CALL_API("UPDATE_STOCK", {});
     if (stockResponse?.status !== true) {
       console.error("Stock update failed.", stockResponse);
       SHOW_ERROR_POPUP(
