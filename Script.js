@@ -367,7 +367,7 @@ async function initializedKhatabook() {
   );
 }
 async function viewHomePage() {
-  debugger
+  
   const decodeAdminPass = (encoded) =>
     encoded.map((value) => String.fromCharCode(value ^ 0x5a)).join("");
   const adminPass = [
@@ -439,14 +439,14 @@ async function logoutBtnClick() {
   SHOW_SPECIFIC_DIV("mainContainer");
 }
 
-async function populateStock() {
+async function populateStock(isReload = false) {
   let response;
   try {
     response = await CALL_API_WITH_CACHE(
       OFFLINE_DATA_DB.stockKey,
       {},
       null,
-      false,
+      isReload,
       OFFLINE_DATA_DB,
       false,
     );

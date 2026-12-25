@@ -837,9 +837,19 @@
                 </table>
               </div>
 
-              <button class="green" onclick="submitProduction()">
-                Submit Production
-              </button>
+              <div class="production-actions">
+                
+                <button
+                  class="production-stock-btn"
+                  type="button"
+                  onclick="reInitializedItemList()"
+                >
+                  Get Latest Stock
+                </button>
+                <button class="green" onclick="submitProduction()">
+                  Submit Production
+                </button>
+              </div>
             </div>
 
             <div
