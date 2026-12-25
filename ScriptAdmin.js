@@ -4,6 +4,7 @@ let selectedItem = "";
 let selectedItems = [];
 let isCustomerManuallyAdded = false;
 let isSaleSaveInProgress = false;
+let isSaleSyncInProgress = false;
 let itemArray = [];
 let stockItemDataList = [];
 let selectedUserObj = {};
@@ -61,6 +62,8 @@ document.addEventListener("DOMContentLoaded", function () {
       updateSaleItemPreview();
     },
   );
+
+  updatePendingSalesSyncNotice();
 });
 
 function initializedCustomerList(data) {
@@ -642,7 +645,7 @@ async function onSaleConfirmClick() {
       id: `${billNo}-${Date.now()}`,
       billNo,
       createdAt: new Date().toISOString(),
-      status: "pending_stock_adjustment",
+      status: "pending_api_sync",
       data: dataForSale,
     };
     await DB_SET(
@@ -651,6 +654,7 @@ async function onSaleConfirmClick() {
       OFFLINE_DATA_DB.dbName,
       OFFLINE_DATA_DB.storeName,
     );
+    await updatePendingSalesSyncNotice();
 
     SHOW_SPECIFIC_DIV("billContainer");
     const downloadButton = document.getElementById("downloadPdfButton");
@@ -660,6 +664,167 @@ async function onSaleConfirmClick() {
     SHOW_ERROR_POPUP("Unable to save this sale locally. Please try again.");
   } finally {
     isSaleSaveInProgress = false;
+  }
+}
+
+async function updatePendingSalesSyncNotice() {
+  const notice = document.getElementById("pendingSalesSyncNotice");
+  if (!notice) return;
+
+  try {
+    const pendingSales = await DB_GET(
+      OFFLINE_DATA_DB.pendingSalesKey,
+      OFFLINE_DATA_DB.dbName,
+      OFFLINE_DATA_DB.storeName,
+      true,
+    );
+    if (pendingSales !== null && !Array.isArray(pendingSales)) {
+      throw new Error("The local pending-sale queue is invalid.");
+    }
+
+    const count = (pendingSales || []).length;
+    notice.textContent = `${count} ${count === 1 ? "sale" : "sales"} sync pending`;
+    notice.hidden = count === 0;
+  } catch (error) {
+    console.error("Failed to read the pending-sale count.", error);
+    notice.textContent = "Pending count unavailable";
+    notice.hidden = false;
+  }
+}
+
+async function syncPendingSalesAndStock() {
+  if (isSaleSyncInProgress) return;
+  isSaleSyncInProgress = true;
+
+  
+  const syncButton = document.getElementById("syncPendingSalesBtn");
+  if (syncButton) {
+    syncButton.disabled = true;
+    syncButton.setAttribute("aria-busy", "true");
+    syncButton.classList.add("is-syncing");
+  }
+
+  let syncedSalesCount = 0;
+  let failedSalesCount = 0;
+  let pendingQueueReadFailed = false;
+
+  try {
+    let pendingSales = [];
+    try {
+      const storedSales = await DB_GET(
+        OFFLINE_DATA_DB.pendingSalesKey,
+        OFFLINE_DATA_DB.dbName,
+        OFFLINE_DATA_DB.storeName,
+        true,
+      );
+      if (storedSales !== null && !Array.isArray(storedSales)) {
+        throw new Error("The local pending-sale queue is invalid.");
+      }
+      pendingSales = storedSales || [];
+    } catch (error) {
+      console.error("Failed to read the local pending-sale queue.", error);
+      pendingQueueReadFailed = true;
+    }
+
+    for (const queuedSale of pendingSales) {
+      if (
+        !queuedSale ||
+        typeof queuedSale.id !== "string" ||
+        !Array.isArray(queuedSale.data) ||
+        queuedSale.data.length === 0
+      ) {
+        console.error(
+          "Invalid sale record in the local pending-sale queue.",
+          queuedSale,
+        );
+        failedSalesCount++;
+        continue;
+      }
+
+      try {
+        const response = await CALL_API("CREATE_SALE_NEW",queuedSale.data);
+
+        if (response?.status !== true) {
+          console.warn("Sale remains in the local pending-sale queue.", {
+            billNo: queuedSale.billNo,
+            response,
+          });
+          failedSalesCount++;
+          continue;
+        }
+
+        const latestPendingSales = await DB_GET(
+          OFFLINE_DATA_DB.pendingSalesKey,
+          OFFLINE_DATA_DB.dbName,
+          OFFLINE_DATA_DB.storeName,
+          true,
+        );
+        if (
+          latestPendingSales !== null &&
+          !Array.isArray(latestPendingSales)
+        ) {
+          throw new Error("The local pending-sale queue is invalid.");
+        }
+
+        await DB_SET(
+          OFFLINE_DATA_DB.pendingSalesKey,
+          (latestPendingSales || []).filter(
+            (sale) => sale?.id !== queuedSale.id,
+          ),
+          OFFLINE_DATA_DB.dbName,
+          OFFLINE_DATA_DB.storeName,
+        );
+        await updatePendingSalesSyncNotice();
+        syncedSalesCount++;
+      } catch (error) {
+        console.error(
+          `Failed to sync pending sale ${queuedSale.billNo || queuedSale.id}.`,
+          error,
+        );
+        failedSalesCount++;
+      }
+    }
+
+    const stockResponse = await CALL_API("UPDATE_STOCK_NEW", {});
+    if (stockResponse?.status !== true) {
+      console.error("Stock update failed.", stockResponse);
+      SHOW_ERROR_POPUP(
+        "Stock update failed. Retry sync to update stock; unsaved sales remain in the local pending queue.",
+      );
+      return;
+    }
+
+    if (failedSalesCount > 0) {
+      SHOW_ERROR_POPUP(
+        `Stock updated, but ${failedSalesCount} pending sale(s) could not be synced and remain queued.`,
+      );
+      return;
+    }
+
+    if (pendingQueueReadFailed) {
+      SHOW_ERROR_POPUP(
+        "Stock updated, but the local pending-sale queue could not be read. Please retry the sync.",
+      );
+      return;
+    }
+
+    SHOW_SUCCESS_POPUP(
+      syncedSalesCount > 0
+        ? `Stock updated successfully. ${syncedSalesCount} pending sale(s) synced.`
+        : "Stock update completed. No pending sales were waiting to sync.",
+    );
+  } catch (error) {
+    console.error("Failed to sync pending sales and stock.", error);
+    SHOW_ERROR_POPUP(
+      "Unable to complete stock sync. Unsent sales remain in the local pending queue.",
+    );
+  } finally {
+    if (syncButton) {
+      syncButton.disabled = false;
+      syncButton.removeAttribute("aria-busy");
+      syncButton.classList.remove("is-syncing");
+    }
+    isSaleSyncInProgress = false;
   }
 }
 

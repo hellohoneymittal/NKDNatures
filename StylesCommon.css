@@ -3962,6 +3962,72 @@ button.checkout-bar__btn .ripple,
   color: var(--brand-600);
 }
 
+.sale-sync-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  margin: 0;
+  padding: 0;
+  color: var(--brand-600);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.sale-sync-btn:hover:not(:disabled) {
+  color: var(--brand-700);
+  background: var(--brand-50);
+  border-color: var(--brand-200);
+}
+
+.sale-sync-btn:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.sale-sync-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.sale-sync-btn.is-syncing svg {
+  animation: sale-sync-spin 0.8s linear infinite;
+}
+
+.pending-sales-sync-notice {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding: 5px 9px;
+  color: var(--saffron-800);
+  background: var(--saffron-50);
+  border: 1px solid var(--saffron-300);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.pending-sales-sync-notice[hidden] {
+  display: none;
+}
+
+@keyframes sale-sync-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* Item dropdown rows: name on the left, stock and price chips on the right */
 #adminItemInputULList li {
   display: flex;
