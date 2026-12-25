@@ -20,7 +20,7 @@ setupKeyPressHandler("adminProduction", "productionInputBtn", ["p"], {
 });
 
 document.addEventListener("DOMContentLoaded", function () {
-  debugger;
+  
   setupLiveSearch(
     "adminCustName",
     "adminCustNameClrBtn",
@@ -115,7 +115,7 @@ async function initializedItemList() {
 }
 
 async function reInitializedItemList() {
-  stockItemDataList = preprocessItemData(await populateStock());
+  stockItemDataList = preprocessItemData(await populateStock(true));
   itemArray = stockItemDataList.map((row) => `${row.item} - ${row.price}`);
   initializedItemListLiveSearchControl(itemArray);
 }
