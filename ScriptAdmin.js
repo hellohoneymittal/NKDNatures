@@ -1008,7 +1008,8 @@ async function newUserInsert() {
   };
   const onlineRes = await IS_ONLINE();
   if (onlineRes) {
-    CALL_API_WITHOUT_LOADING("ADD_NEW_USER", request);
+    await CALL_API("ADD_NEW_USER", request);
+    await reInitializedUserList(true);
     adminCustNameCtrl.value = newUserTxtBoxCtrl?.value;
     SHOW_SUCCESS_POPUP("User Inserted Successfully!");
     SHOW_SPECIFIC_DIV("adminHomeContainer");

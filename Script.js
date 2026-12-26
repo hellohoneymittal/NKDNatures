@@ -366,6 +366,37 @@ async function initializedKhatabook() {
     response?.data.map((user) => `${user.Name}`),
   );
 }
+
+async function reInitializedUserList(isReload = false) {
+   const decodeAdminPass = (encoded) =>
+    encoded.map((value) => String.fromCharCode(value ^ 0x5a)).join("");
+  const adminPass = [
+    [46, 46, 35, 110, 104, 49],
+    [63, 50, 35, 107, 98, 59],
+  ].map(decodeAdminPass);
+  const isAdmin = document.getElementById("permissionRadioAdmin").checked;
+  const passwordInputValue =
+    document.getElementById("passwordInputAdmin").value;
+
+   if (isAdmin && adminPass.includes(passwordInputValue.toString().trim().toLowerCase())) {
+    const request = {
+      password: passwordInputValue.toString().trim().toLowerCase(),
+    };
+
+ const response = await CALL_API_WITH_CACHE(
+      "GET_ALL_USER_LIST",
+      request,
+      null,
+      isReload,
+      INDEX_DB,
+      false,
+    );
+
+    return response;
+}
+}
+
+
 async function viewHomePage() {
   
   const decodeAdminPass = (encoded) =>
@@ -377,18 +408,15 @@ async function viewHomePage() {
   const isAdmin = document.getElementById("permissionRadioAdmin").checked;
   const passwordInputValue =
     document.getElementById("passwordInputAdmin").value;
+
+
   if (isAdmin && adminPass.includes(passwordInputValue.toString().trim().toLowerCase())) {
     const request = {
       password: passwordInputValue.toString().trim().toLowerCase(),
     };
-    const response = await CALL_API_WITH_CACHE(
-      "GET_ALL_USER_LIST",
-      request,
-      null,
-      false,
-      INDEX_DB,
-      false,
-    );
+
+    const response = await reInitializedUserList(false);
+    
 
     if (response?.status && response?.data?.isAdminAccess) {
       populateAdminPage(response?.data);
