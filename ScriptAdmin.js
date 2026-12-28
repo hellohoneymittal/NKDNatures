@@ -10,6 +10,20 @@ let stockItemDataList = [];
 let selectedUserObj = {};
 let inputDataForSale = [];
 let unitType = "wgt";
+const pendingSalesSyncChannel =
+  typeof BroadcastChannel === "function"
+    ? new BroadcastChannel("nkd-pending-sales-sync")
+    : null;
+
+pendingSalesSyncChannel?.addEventListener("message", (event) => {
+  if (event.data === "pending-sales-changed") {
+    updatePendingSalesSyncNotice();
+  }
+});
+
+function notifyPendingSalesChanged() {
+  pendingSalesSyncChannel?.postMessage("pending-sales-changed");
+}
 
 setupKeyPressHandler("adminSale", "addItemInBillBtn", ["s", "S"], {
   ctrl: true,
@@ -655,6 +669,7 @@ async function onSaleConfirmClick() {
       OFFLINE_DATA_DB.storeName,
     );
     await updatePendingSalesSyncNotice();
+    notifyPendingSalesChanged();
 
     SHOW_SPECIFIC_DIV("billContainer");
     const downloadButton = document.getElementById("downloadPdfButton");
@@ -774,7 +789,8 @@ async function syncPendingSalesAndStock() {
           OFFLINE_DATA_DB.dbName,
           OFFLINE_DATA_DB.storeName,
         );
-        await updatePendingSalesSyncNotice();
+        
+        notifyPendingSalesChanged();
         syncedSalesCount++;
       } catch (error) {
         console.error(
@@ -785,6 +801,7 @@ async function syncPendingSalesAndStock() {
       }
     }
 
+    await updatePendingSalesSyncNotice();
     const stockResponse = await CALL_API("UPDATE_STOCK", {});
     if (stockResponse?.status !== true) {
       console.error("Stock update failed.", stockResponse);
